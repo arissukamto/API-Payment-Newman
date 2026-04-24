@@ -1,0 +1,818 @@
+{
+  "info": {
+    "_postman_id": "b33ee295-eb8d-4e8c-9a99-4f34b0a588fc",
+    "name": "Faspay",
+    "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+    "_exporter_id": "36677281",
+    "_collection_link": "https://api-team-1988.postman.co/workspace/b0aa47a4-f6f5-40c1-8362-7a313583a1bc/collection/36677281-b33ee295-eb8d-4e8c-9a99-4f34b0a588fc?action=share&source=collection_link&creator=36677281"
+  },
+  "item": [
+    {
+      "name": "Success payment",
+      "item": [
+        {
+          "name": "CREATE VA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let dateHeader = pm.request.headers.get('X-TIMESTAMP');\r",
+                  "var moment = require('moment');\r",
+                  "let time = moment(new Date(dateHeader).toISOString()).format();\r",
+                  "\r",
+                  "\r",
+                  "pm.test(\"Success create VA\", function () {\r",
+                  "    pm.expect(pm.response.json().responseCode).to.eql(\"2002700\");\r",
+                  "    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+                  "    pm.collectionVariables.set('created_at', time);\r",
+                  "});\r",
+                  "\r",
+                  "pm.collectionVariables.set('createdCustomerNo', pm.response.json().virtualAccountData.customerNo);\r",
+                  "pm.collectionVariables.set('createdVA', pm.response.json().virtualAccountData.virtualAccountNo);\r",
+                  "pm.collectionVariables.set('createdTrxId', pm.response.json().virtualAccountData.trxId);\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var moment = require('moment');\r",
+                  "let time = moment().format();\r",
+                  "\r",
+                  "pm.environment.set('X-TIMESTAMP', time);\r",
+                  "pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+                  "\r",
+                  "//region get request body\r",
+                  "let listVar = pm.collectionVariables.toObject();\r",
+                  "let requestBody = pm.request.body.raw;\r",
+                  "for (var key in listVar) {\r",
+                  "    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+                  "}\r",
+                  "//endregion get request body\r",
+                  "\r",
+                  "//region generate signature\r",
+                  "pm.request.body.raw = requestBody;\r",
+                  "const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+                  "const path = '/' + pm.request.url.path.join(\"/\");\r",
+                  "let header = {\r",
+                  "    \"X-TIMESTAMP\": time,\r",
+                  "    \"HttpMethod\": pm.request.method,\r",
+                  "    \"EndpoinUrl\": path,\r",
+                  "    \"PRIVATE-KEY\": pm.environment.get('MERCHANT-PRIVATE-KEY')\r",
+                  "};\r",
+                  "pm.sendRequest({\r",
+                  "    url: urlGenerateSignature,\r",
+                  "    method: \"POST\",\r",
+                  "    header: header,\r",
+                  "    body: pm.request.body,\r",
+                  "}, function (errHitSignaure, resHitSignaure) {\r",
+                  "    pm.environment.set('X-SIGNATURE', resHitSignaure.text());\r",
+                  "    }\r",
+                  ");\r",
+                  "//region generate signature"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-SIGNATURE",
+                "value": "{{X-SIGNATURE}}",
+                "type": "text"
+              },
+              {
+                "key": "X-PARTNER-ID",
+                "value": "{{PARTNER-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "X-TIMESTAMP",
+                "value": "{{X-TIMESTAMP}}",
+                "type": "text"
+              },
+              {
+                "key": "X-EXTERNAL-ID",
+                "value": "{{X-EXTERNAL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "CHANNEL-ID",
+                "value": "{{CHANNEL-ID}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{customerNo}}\",\n    \"virtualAccountNo\": \"{{virtualAccountNo}}\",\n    \"virtualAccountName\": \"QA Ulil\",\n    \"virtualAccountEmail\": \"va.email@email.com\",\n    \"trxId\": \"FAS{{trxId}}\",\n    \"totalAmount\": {\n        \"value\": \"{{amount}}.00\",\n        \"currency\": \"IDR\"\n    },\n    \"billDetails\": [\n        {\n            \"billDescription\": {\n                \"english\": \"Payment #9833\",\n                \"indonesia\": \"Pembayaran #9833\"\n            }\n        }\n    ],\n    \"expiredDate\": \"{{expiredDate}}\",\n    \"additionalInfo\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{BASE_URL}}/api/v1.0/transfer-va/create-va"
+          },
+          "response": []
+        },
+        {
+          "name": "INQUIRY",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "let paymentRequestId = pm.response.json().virtualAccountData.inquiryRequestId;\r",
+                  "\r",
+                  "pm.test(\"Success inquiry VA\", function () {\r",
+                  "    pm.expect(pm.response.json().responseCode).to.eql(\"2002400\");\r",
+                  "    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+                  "    pm.collectionVariables.set('paymentRequestId', paymentRequestId);\r",
+                  "});"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var moment = require('moment');\r",
+                  "let time = moment().format();\r",
+                  "\r",
+                  "pm.environment.set('X-TIMESTAMP', time);\r",
+                  "pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+                  "\r",
+                  "//region get request body\r",
+                  "let listVar = pm.collectionVariables.toObject();\r",
+                  "let requestBody = pm.request.body.raw;\r",
+                  "for (var key in listVar) {\r",
+                  "    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+                  "}\r",
+                  "//endregion get request body\r",
+                  "\r",
+                  "//region generate signature\r",
+                  "pm.request.body.raw = requestBody;\r",
+                  "const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+                  "const fullUrl = pm.request.url.toString();\r",
+                  "const path = fullUrl.replace(/^https?:\\/\\/[^/]+\\/[^?]*?api+/, \"\");  // Removes some front part \r",
+                  "let header = {\r",
+                  "    \"X-TIMESTAMP\": time,\r",
+                  "    \"HttpMethod\": pm.request.method,\r",
+                  "    \"EndpoinUrl\": path,\r",
+                  "    \"PRIVATE-KEY\": pm.environment.get('PARTNER-PRIVATE-KEY')\r",
+                  "};\r",
+                  "pm.sendRequest({\r",
+                  "    url: urlGenerateSignature,\r",
+                  "    method: \"POST\",\r",
+                  "    header: header,\r",
+                  "    body: pm.request.body,\r",
+                  "}, function (errHitSignature, resHitSignature) {\r",
+                  "    pm.environment.set('X-SIGNATURE', resHitSignature.text());\r",
+                  "    }\r",
+                  ");\r",
+                  "//region generate signature"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-SIGNATURE",
+                "value": "{{X-SIGNATURE}}",
+                "type": "text"
+              },
+              {
+                "key": "X-PARTNER-ID",
+                "value": "35980",
+                "type": "text"
+              },
+              {
+                "key": "X-TIMESTAMP",
+                "value": "{{X-TIMESTAMP}}",
+                "type": "text"
+              },
+              {
+                "key": "X-EXTERNAL-ID",
+                "value": "{{X-EXTERNAL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "CHANNEL-ID",
+                "value": "{{CHANNEL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "SIMULATOR",
+                "value": "1",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"inquiryRequestId\" : \"{{inquiryRequestId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "https://ps-sandbox.bayarind.id/faspay/api/v1.0/transfer-va/inquiry"
+          },
+          "response": []
+        },
+        {
+          "name": "PAYMENT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Success payment VA\", function () {\r",
+                  "    pm.expect(pm.response.json().responseCode).to.eql(\"2002500\");\r",
+                  "    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var moment = require('moment');\r",
+                  "let time = moment().format();\r",
+                  "\r",
+                  "pm.environment.set('X-TIMESTAMP', time);\r",
+                  "pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+                  "\r",
+                  "let referenceNo = Math.floor(Math.random() * (9999 - 100 + 1)) + 100;\r",
+                  "pm.collectionVariables.set('reff_no', referenceNo);\r",
+                  "//region get request body\r",
+                  "let listVar = pm.collectionVariables.toObject();\r",
+                  "let requestBody = pm.request.body.raw;\r",
+                  "for (var key in listVar) {\r",
+                  "    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+                  "}\r",
+                  "//endregion get request body\r",
+                  "\r",
+                  "//region generate signature\r",
+                  "pm.request.body.raw = requestBody;\r",
+                  "const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+                  "const fullUrl = pm.request.url.toString();\r",
+                  "const path = fullUrl.replace(/^https?:\\/\\/[^/]+\\/[^?]*?api+/, \"\");  // Removes some front part \r",
+                  "let header = {\r",
+                  "    \"X-TIMESTAMP\": time,\r",
+                  "    \"HttpMethod\": pm.request.method,\r",
+                  "    \"EndpoinUrl\": path,\r",
+                  "    \"PRIVATE-KEY\": pm.environment.get('PARTNER-PRIVATE-KEY')\r",
+                  "};\r",
+                  "pm.sendRequest({\r",
+                  "    url: urlGenerateSignature,\r",
+                  "    method: \"POST\",\r",
+                  "    header: header,\r",
+                  "    body: pm.request.body,\r",
+                  "}, function (errHitSignature, resHitSignature) {\r",
+                  "    pm.environment.set('X-SIGNATURE', resHitSignature.text());\r",
+                  "    }\r",
+                  ");\r",
+                  "//region generate signature"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-SIGNATURE",
+                "value": "{{X-SIGNATURE}}",
+                "type": "text"
+              },
+              {
+                "key": "X-PARTNER-ID",
+                "value": "35980",
+                "type": "text"
+              },
+              {
+                "key": "X-TIMESTAMP",
+                "value": "{{X-TIMESTAMP}}",
+                "type": "text"
+              },
+              {
+                "key": "X-EXTERNAL-ID",
+                "value": "{{X-EXTERNAL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "CHANNEL-ID",
+                "value": "{{CHANNEL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "SIMULATOR",
+                "value": "1",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"paymentRequestId\": \"{{paymentRequestId}}\",\n    \"paidAmount\": {\n        \"value\": \"{{amount}}.00\",\n        \"currency\": \"IDR\"\n    },\n    \"trxDateTime\": \"{{created_at}}\",\n    \"referenceNo\": \"{{reff_no}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "https://ps-sandbox.bayarind.id/faspay/api/v1.0/transfer-va/payment"
+          },
+          "response": []
+        },
+        {
+          "name": "CUSTOM NOTIFY",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Import the crypto-js library\r",
+                  "// const CryptoJS = require('crypto-js');\r",
+                  "\r",
+                  "let requestBody = JSON.parse(pm.request.body.raw);\r",
+                  "\r",
+                  "// Define account faspay\r",
+                  "let user_id = \"bot35980\";\r",
+                  "let password = \"p@ssw0rd\";\r",
+                  "let bill_no = pm.collectionVariables.get('createdVA');\r",
+                  "let payment_status_code = requestBody.payment_status_code;\r",
+                  " \r",
+                  " console.log(bill_no,payment_status_code)\r",
+                  "\r",
+                  "// Concatenate the values\r",
+                  "let raw_string = user_id + password + bill_no + payment_status_code;\r",
+                  "\r",
+                  "// Generate MD5 hash\r",
+                  "let md5_hash = CryptoJS.MD5(raw_string).toString();\r",
+                  "\r",
+                  "// Generate SHA-1 hash of the MD5 output\r",
+                  "let sha1_hash = CryptoJS.SHA1(md5_hash).toString();\r",
+                  "\r",
+                  "// Store the hash in an environment variable for use in the request\r",
+                  "pm.collectionVariables.set(\"hash_signature\", sha1_hash);\r",
+                  "\r",
+                  " console.log(\"Generated Hash Signature:\", sha1_hash);\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Success notify VA\", function () {\r",
+                  "    pm.expect(pm.response.json().response_code).to.eql(\"00\");\r",
+                  "    pm.expect(pm.response.json().response_desc).to.eql(\"Success\");\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"request\": \"Payment Notification\",\n    \"trx_id\": \"{{reff_no}}\",\n    \"merchant_id\": \"35980\",\n    \"merchant\": \"Bayarind\", \n    \"bill_no\": \"{{createdVA}}\",\n    \"payment_reff\": \"\",\n    \"payment_date\": \"\",\n    \"payment_status_code\": \"2\",\n    \"payment_status_desc\": \"Payment Success\",\n    \"bill_total\": \"{{amount}}\",\n    \"payment_total\": \"{{amount}}\",\n    \"payment_channel_uid\": \"{{payment_id}}\",\n    \"payment_channel\": \"{{payment_name}}\",\n    \"signature\": \"{{hash_signature}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "https://ps-sandbox.bayarind.id/faspay/api/v1.0/custom/notify",
+            "description": "- Payment channel uid\n    \n    - 402 -> Permata VA (Static)\n        \n    - 408 -> Maybank VA (Static)\n        \n    - 702 -> BCA VA (Static)\n        \n    - 706 -> Indomaret Payment point (Static)\n        \n    - 707 -> Alfagroup (Static)\n        \n    - 708 -> Danamon VA (Static)\n        \n    - 800 -> BRI VA (Static)\n        \n    - 802 -> Mandiri VA (Static)\n        \n    - 818 -> Sinarmas VA (Static)\n        \n    - 825 -> CIMB VA (Static)"
+          },
+          "response": []
+        },
+        {
+          "name": "INQUIRY STATUS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Success inquiry status VA\", function () {\r",
+                  "    pm.expect(pm.response.json().responseCode).to.eql(\"2002600\");\r",
+                  "    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var moment = require('moment');\r",
+                  "let time = moment().format();\r",
+                  "\r",
+                  "pm.environment.set('X-TIMESTAMP', time);\r",
+                  "pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+                  "\r",
+                  "//region get request body\r",
+                  "let listVar = pm.collectionVariables.toObject();\r",
+                  "let requestBody = pm.request.body.raw;\r",
+                  "for (var key in listVar) {\r",
+                  "    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+                  "}\r",
+                  "//endregion get request body\r",
+                  "\r",
+                  "//region generate signature\r",
+                  "pm.request.body.raw = requestBody;\r",
+                  "const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+                  "const path = '/' + pm.request.url.path.join(\"/\");\r",
+                  "let header = {\r",
+                  "    \"X-TIMESTAMP\": time,\r",
+                  "    \"HttpMethod\": pm.request.method,\r",
+                  "    \"EndpoinUrl\": path,\r",
+                  "    \"PRIVATE-KEY\": pm.environment.get('MERCHANT-PRIVATE-KEY')\r",
+                  "};\r",
+                  "pm.sendRequest({\r",
+                  "    url: urlGenerateSignature,\r",
+                  "    method: \"POST\",\r",
+                  "    header: header,\r",
+                  "    body: pm.request.body,\r",
+                  "}, function (errHitSignaure, resHitSignaure) {\r",
+                  "    pm.environment.set('X-SIGNATURE', resHitSignaure.text());\r",
+                  "    }\r",
+                  ");\r",
+                  "//region generate signature"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-TIMESTAMP",
+                "value": "{{X-TIMESTAMP}}",
+                "type": "text"
+              },
+              {
+                "key": "X-SIGNATURE",
+                "value": "{{X-SIGNATURE}}",
+                "type": "text"
+              },
+              {
+                "key": "X-PARTNER-ID",
+                "value": "{{PARTNER-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "X-EXTERNAL-ID",
+                "value": "{{X-EXTERNAL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "CHANNEL-ID",
+                "value": "{{CHANNEL-ID}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"inquiryRequestId\": \"{{inquiryRequestId}}\",\n    \"additionalInfo\": {\n        \"trxId\": \"{{createdTrxId}}\",\n        \"trxDateInit\": \"{{created_at}}\"\n    }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{BASE_URL}}/api/v1.0/transfer-va/status"
+          },
+          "response": []
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "exec": [""]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "exec": [""]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Outbound",
+      "item": [
+        {
+          "name": "DELETE VA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Success delete VA\", function () {\r",
+                  "    pm.expect(pm.response.json().responseCode).to.eql(\"2003100\");\r",
+                  "    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+                  "});\r",
+                  ""
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var moment = require('moment');\r",
+                  "let time = moment().format();\r",
+                  "\r",
+                  "pm.environment.set('X-TIMESTAMP', time);\r",
+                  "pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+                  "\r",
+                  "//region get request body\r",
+                  "let listVar = pm.collectionVariables.toObject();\r",
+                  "let requestBody = pm.request.body.raw;\r",
+                  "for (var key in listVar) {\r",
+                  "    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+                  "}\r",
+                  "//endregion get request body\r",
+                  "\r",
+                  "//region generate signature\r",
+                  "pm.request.body.raw = requestBody;\r",
+                  "const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+                  "const path = '/' + pm.request.url.path.join(\"/\");\r",
+                  "let header = {\r",
+                  "    \"X-TIMESTAMP\": time,\r",
+                  "    \"HttpMethod\": pm.request.method,\r",
+                  "    \"EndpoinUrl\": path,\r",
+                  "    \"PRIVATE-KEY\": pm.environment.get('MERCHANT-PRIVATE-KEY')\r",
+                  "};\r",
+                  "pm.sendRequest({\r",
+                  "    url: urlGenerateSignature,\r",
+                  "    method: \"POST\",\r",
+                  "    header: header,\r",
+                  "    body: pm.request.body,\r",
+                  "}, function (errHitSignaure, resHitSignaure) {\r",
+                  "    pm.environment.set('X-SIGNATURE', resHitSignaure.text());\r",
+                  "    }\r",
+                  ");\r",
+                  "//region generate signature"
+                ],
+                "type": "text/javascript",
+                "packages": {}
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-TIMESTAMP",
+                "value": "{{X-TIMESTAMP}}",
+                "type": "text"
+              },
+              {
+                "key": "X-SIGNATURE",
+                "value": "{{X-SIGNATURE}}",
+                "type": "text"
+              },
+              {
+                "key": "X-PARTNER-ID",
+                "value": "{{PARTNER-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "X-EXTERNAL-ID",
+                "value": "{{X-EXTERNAL-ID}}",
+                "type": "text"
+              },
+              {
+                "key": "CHANNEL-ID",
+                "value": "{{CHANNEL-ID}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"trxId\": \"{{createdTrxId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{BASE_URL}}/api/v1.0/transfer-va/delete-va"
+          },
+          "response": []
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "exec": [""]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "packages": {},
+            "exec": [""]
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [
+          "var lodash = require('lodash')\r",
+          "\r",
+          "// Function to generate random alphanumeric string\r",
+          "function generateRandomAlphanumeric(length) {\r",
+          "    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';\r",
+          "    let result = '';\r",
+          "    for (let i = 0; i < length; i++) {\r",
+          "        result += chars.charAt(Math.floor(Math.random() * chars.length));\r",
+          "    }\r",
+          "    return result;\r",
+          "}\r",
+          "\r",
+          "// Set the generated string as an environment variable (or collection/global variable)\r",
+          "let randomString = generateRandomAlphanumeric(10); // Change 10 to your desired length\r",
+          "\r",
+          "\r",
+          "pm.collectionVariables.set('inquiryRequestId', pm.collectionVariables.replaceIn(\"{{$randomUUID}}\"))\r",
+          "\r",
+          "pm.collectionVariables.set('customerNo', pm.collectionVariables.replaceIn(\"{{bank_subid}}\") + lodash.random(1001,9999))\r",
+          "\r",
+          "pm.collectionVariables.set('virtualAccountNo', pm.collectionVariables.replaceIn(\"{{partnerServiceId}}{{customerNo}}\"))\r",
+          "\r",
+          "pm.collectionVariables.set('trxId', \"test\"+generateRandomAlphanumeric(10))"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "exec": [""]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "PARTNER-ID",
+      "value": "SNAPBRIVAFP01",
+      "type": "string"
+    },
+    {
+      "key": "CHANNEL-ID",
+      "value": "5062",
+      "type": "string"
+    },
+    {
+      "key": "partnerServiceId",
+      "value": "  359804",
+      "type": "string"
+    },
+    {
+      "key": "bank_subid",
+      "value": "00001",
+      "type": "string"
+    },
+    {
+      "key": "payment_id",
+      "value": "800",
+      "type": "string"
+    },
+    {
+      "key": "payment_name",
+      "value": "BRI VA",
+      "type": "string"
+    },
+    {
+      "key": "customerNo",
+      "value": "47011234",
+      "type": "string"
+    },
+    {
+      "key": "virtualAccountNo",
+      "value": "9881236347011234",
+      "type": "string"
+    },
+    {
+      "key": "trxId",
+      "value": "test3456289",
+      "type": "string"
+    },
+    {
+      "key": "amount",
+      "value": "10000",
+      "type": "default"
+    },
+    {
+      "key": "expiredDate",
+      "value": "2026-03-30T17:00:00+07:00",
+      "type": "string"
+    },
+    {
+      "key": "inquiryRequestId",
+      "value": "a913b3b4-8b3b-4654-85d5-d8905617e035",
+      "type": "default"
+    },
+    {
+      "key": "reff_no",
+      "value": "5",
+      "type": "default"
+    },
+    {
+      "key": "hash_signature",
+      "value": "c860845fb3f775e473c21a36648300d880d3d9f8"
+    },
+    {
+      "key": "created_at",
+      "value": "2025-05-08T10:47:26+07:00"
+    },
+    {
+      "key": "payment_at",
+      "value": "2025-04-24T10:58:33+07:00",
+      "type": "default"
+    },
+    {
+      "key": "paymentRequestId",
+      "value": "24f215fe-a068-4116-ae95-7c9a2837a433",
+      "type": "default"
+    },
+    {
+      "key": "createdCustomerNo",
+      "value": "47013532"
+    },
+    {
+      "key": "createdVA",
+      "value": "9881236347013532"
+    },
+    {
+      "key": "createdTrxId",
+      "value": "FAStestvQRg6Oh87H"
+    }
+  ]
+}

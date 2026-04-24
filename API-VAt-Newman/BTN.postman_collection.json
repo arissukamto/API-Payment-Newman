@@ -1,0 +1,611 @@
+{
+	"info": {
+		"_postman_id": "f296107b-21c9-44ee-8bda-571b17e5fc28",
+		"name": "BTN",
+		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+		"_exporter_id": "36677281"
+	},
+	"item": [
+		{
+			"name": "Success payment",
+			"item": [
+				{
+					"name": "CREATE VA",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"let dateHeader = pm.request.headers.get('X-TIMESTAMP');\r",
+									"var moment = require('moment');\r",
+									"let time = moment(new Date(dateHeader).toISOString()).format();\r",
+									"\r",
+									"\r",
+									"pm.test(\"Success create VA\", function () {\r",
+									"    pm.expect(pm.response.json().responseCode).to.eql(\"2002700\");\r",
+									"    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+									"    pm.collectionVariables.set('created_at', time);\r",
+									"});\r",
+									"\r",
+									"pm.collectionVariables.set('createdCustomerNo', pm.response.json().virtualAccountData.customerNo);\r",
+									"pm.collectionVariables.set('createdVA', pm.response.json().virtualAccountData.virtualAccountNo);\r",
+									"pm.collectionVariables.set('createdTrxId', pm.response.json().virtualAccountData.trxId);\r",
+									""
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"var moment = require('moment');\r",
+									"let time = moment().format();\r",
+									"\r",
+									"pm.environment.set('X-TIMESTAMP', time);\r",
+									"pm.environment.set('X-EXTERNAL-ID', \"\" + moment(new Date()).format(\"YYYYMMDDHHmmss\"));\r",
+									"\r",
+									"//region get request body\r",
+									"let listVar = pm.collectionVariables.toObject();\r",
+									"let requestBody = pm.request.body.raw;\r",
+									"for (var key in listVar) {\r",
+									"    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+									"}\r",
+									"//endregion get request body\r",
+									"\r",
+									"//region generate signature\r",
+									"pm.request.body.raw = requestBody;\r",
+									"const urlGenerateSignature = \"https://snaptest.bayarind.id/api/v1.0/generate-service-asymetric-signature/b2b\";\r",
+									"const path = '/' + pm.request.url.path.join(\"/\");\r",
+									"let header = {\r",
+									"    \"X-TIMESTAMP\": time,\r",
+									"    \"HttpMethod\": pm.request.method,\r",
+									"    \"EndpoinUrl\": path,\r",
+									"    \"PRIVATE-KEY\": pm.environment.get('MERCHANT-PRIVATE-KEY')\r",
+									"};\r",
+									"pm.sendRequest({\r",
+									"    url: urlGenerateSignature,\r",
+									"    method: \"POST\",\r",
+									"    header: header,\r",
+									"    body: pm.request.body,\r",
+									"}, function (errHitSignaure, resHitSignaure) {\r",
+									"    pm.environment.set('X-SIGNATURE', resHitSignaure.text());\r",
+									"    }\r",
+									");\r",
+									"//region generate signature"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-SIGNATURE",
+								"value": "{{X-SIGNATURE}}",
+								"type": "text"
+							},
+							{
+								"key": "X-PARTNER-ID",
+								"value": "{{PARTNER-ID}}",
+								"type": "text"
+							},
+							{
+								"key": "X-TIMESTAMP",
+								"value": "{{X-TIMESTAMP}}",
+								"type": "text"
+							},
+							{
+								"key": "X-EXTERNAL-ID",
+								"value": "{{X-EXTERNAL-ID}}",
+								"type": "text"
+							},
+							{
+								"key": "CHANNEL-ID",
+								"value": "{{CHANNEL-ID}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{customerNo}}\",\n    \"virtualAccountNo\": \"{{virtualAccountNo}}\",\n    \"virtualAccountName\": \"QA Ulil\",\n    \"virtualAccountEmail\": \"qatest@bayarind.id\",\n    \"trxId\": \"{{trxId}}\",\n    \"totalAmount\": {\n        \"value\": \"{{amount}}.00\",\n        \"currency\": \"IDR\"\n    },\n    \"billDetails\": [\n        {\n            \"billDescription\": {\n                \"english\": \"Payment #1092\",\n                \"indonesia\": \"Pembayaran #1092\"\n            }\n        }\n    ],\n    \"expiredDate\": \"{{expiredDate}}\",\n    \"additionalInfo\": {}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{BASE_URL_MERCHANT}}/api/v1.0/transfer-va/create-va"
+					},
+					"response": []
+				},
+				{
+					"name": "Get Token",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"var moment = require('moment');",
+									"let time = moment().format();",
+									"",
+									"pm.environment.set('X-TIMESTAMP',time);",
+									"let clientId = pm.environment.get('PARTNER_CLIENT_ID');",
+									"let pKey = pm.environment.get('PARTNER-PRIVATE-KEY');",
+									"",
+									"let generateSignatureUrl = 'https://simpg.bayarind.id/snap/simulator/api/simulate/signature/base64';",
+									"pm.sendRequest({",
+									"    url: generateSignatureUrl,",
+									"    method: \"POST\",",
+									"    header: {",
+									"        \"X-CLIENT-KEY\": clientId,",
+									"        \"X-TIMESTAMP\": time,",
+									"        \"PRIVATE-KEY\": pKey,",
+									"    },",
+									"    body: {}",
+									"}, function (err, res) {",
+									"    let signature = res.text();",
+									"    pm.environment.set('SIGNATURE_TOKEN',signature);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"let accessToken = pm.response.json().accessToken;",
+									"pm.test(\"Success get token\", function () {",
+									"    pm.expect(pm.response.json().responseCode).to.eql(\"2007300\");",
+									"    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");",
+									"    pm.environment.set('ACCESS_TOKEN', accessToken);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-CLIENT-KEY",
+								"value": "{{PARTNER_CLIENT_ID}}",
+								"type": "text"
+							},
+							{
+								"key": "X-SIGNATURE",
+								"value": "{{SIGNATURE_TOKEN}}",
+								"type": "text"
+							},
+							{
+								"key": "X-TIMESTAMP",
+								"value": "{{X-TIMESTAMP}}",
+								"type": "text"
+							},
+							{
+								"key": "SIMULATOR",
+								"value": "1",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"grantType\" : \"client_credentials\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{BASE_URL_PARTNER}}/btnva/api/v1.0/access-token/b2b",
+						"description": "This endpoint is used to make an HTTP POST request to obtain an access token for business-to-business (B2B) transactions. The request should be sent to {{BASE_URL}}/bcava/api/v1.0/access-token/b2b with a payload in raw JSON format containing the \"grantType\" parameter.\n\n### Request Body\n\n- grantType (string, required): Specifies the type of grant being requested.\n    \n\n### Response\n\nThe response of this request is documented as a JSON schema."
+					},
+					"response": []
+				},
+				{
+					"name": "INQUIRY",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"var moment = require('moment');\r",
+									"let timeStamp = moment().format();\r",
+									"\r",
+									"let generateSignatureUrl = 'https://simpg.bayarind.id/snap/simulator/api/simulate/signature-token/base64';\r",
+									"let secretKey = pm.environment.get('PARTNER_SECRET_KEY');\r",
+									"pm.environment.set('X-EXTERNAL-ID', \"X-\" + moment().unix());\r",
+									"pm.environment.set('X-TIMESTAMP', timeStamp);\r",
+									"let relativePath = '/' + pm.request.url.path.join(\"/\");\r",
+									"let accessToken = pm.environment.get('ACCESS_TOKEN');\r",
+									"\r",
+									"//region get request body\r",
+									"let listVar = pm.collectionVariables.toObject();\r",
+									"let requestBody = pm.request.body.raw;\r",
+									"for (var key in listVar) {\r",
+									"    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+									"}\r",
+									"//endregion get request body\r",
+									"\r",
+									"pm.request.body.raw = requestBody;\r",
+									"pm.sendRequest({\r",
+									"    url: generateSignatureUrl,\r",
+									"    method: \"POST\",\r",
+									"    header: {\r",
+									"        \"X-CLIENT-SECRET\": secretKey,\r",
+									"        \"X-TIMESTAMP\": timeStamp,\r",
+									"        \"HttpMethod\": pm.request.method,\r",
+									"        \"EndpoinUrl\": relativePath,\r",
+									"        \"AccessToken\": accessToken,\r",
+									"        \"content-type\": \"application/json\"\r",
+									"    },\r",
+									"    body: pm.request.body\r",
+									"}, function (err, res) {\r",
+									"    let signature = res.text();\r",
+									"    pm.environment.set(\"X-SIGNATURE\", signature);\r",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"let referenceNo = pm.response.json().virtualAccountData.additionalInfo.referenceNo;\r",
+									"let paymentRequestId = pm.response.json().virtualAccountData.inquiryRequestId;\r",
+									"\r",
+									"pm.test(\"Success inquiry VA\", function () {\r",
+									"    pm.expect(pm.response.json().responseCode).to.eql(\"2002400\");\r",
+									"    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+									"    pm.collectionVariables.set('reff_no', referenceNo);\r",
+									"    pm.collectionVariables.set('paymentRequestId', paymentRequestId);\r",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": {
+								"token": "{{ACCESS_TOKEN}}"
+							}
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-SIGNATURE",
+								"value": "{{X-SIGNATURE}}",
+								"type": "text"
+							},
+							{
+								"key": "X-PARTNER-ID",
+								"value": "c24caf40f64797e0bfd076b171234567",
+								"type": "text"
+							},
+							{
+								"key": "X-TIMESTAMP",
+								"value": "{{X-TIMESTAMP}}",
+								"type": "text"
+							},
+							{
+								"key": "X-EXTERNAL-ID",
+								"value": "{{X-EXTERNAL-ID}}",
+								"type": "text"
+							},
+							{
+								"key": "CHANNEL-ID",
+								"value": "77001",
+								"type": "text"
+							},
+							{
+								"key": "SIMULATOR",
+								"value": "1",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"txnDateInit\": \"{{created_at}}\",\n    \"channelCode\": 1113,\n    \"language\": \"ID\",\n    \"sourceBankCode\": \"200\",\n    \"inquiryRequestId\" : \"{{inquiryRequestId}}\",\n    \"additionalInfo\": []\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{BASE_URL_PARTNER}}/btnva/api/v1.0/transfer-va/inquiry"
+					},
+					"response": []
+				},
+				{
+					"name": "PAYMENT",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Success payment VA\", function () {\r",
+									"    pm.expect(pm.response.json().responseCode).to.eql(\"2002500\");\r",
+									"    pm.expect(pm.response.json().responseMessage).to.eql(\"Success\");\r",
+									"});\r",
+									""
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									"var moment = require('moment');\r",
+									"let timeStamp = moment().format();\r",
+									"\r",
+									"let generateSignatureUrl = 'https://simpg.bayarind.id/snap/simulator/api/simulate/signature-token/base64';\r",
+									"let secretKey = pm.environment.get('PARTNER_SECRET_KEY');\r",
+									"pm.environment.set('X-EXTERNAL-ID', \"X-\" + moment().unix());\r",
+									"pm.environment.set('X-TIMESTAMP', timeStamp);\r",
+									"let relativePath = '/' + pm.request.url.path.join(\"/\");\r",
+									"let accessToken = pm.environment.get('ACCESS_TOKEN');\r",
+									"\r",
+									"//region get request body\r",
+									"let listVar = pm.collectionVariables.toObject();\r",
+									"let requestBody = pm.request.body.raw;\r",
+									"for (var key in listVar) {\r",
+									"    requestBody = requestBody.replace(\"{{\" + key + \"}}\", listVar[key]);\r",
+									"}\r",
+									"//endregion get request body\r",
+									"\r",
+									"pm.request.body.raw = requestBody;\r",
+									"pm.sendRequest({\r",
+									"    url: generateSignatureUrl,\r",
+									"    method: \"POST\",\r",
+									"    header: {\r",
+									"        \"X-CLIENT-SECRET\": secretKey,\r",
+									"        \"X-TIMESTAMP\": timeStamp,\r",
+									"        \"HttpMethod\": pm.request.method,\r",
+									"        \"EndpoinUrl\": relativePath,\r",
+									"        \"AccessToken\": accessToken,\r",
+									"        \"content-type\": \"application/json\"\r",
+									"    },\r",
+									"    body: pm.request.body\r",
+									"}, function (err, res) {\r",
+									"    let signature = res.text();\r",
+									"    pm.environment.set(\"X-SIGNATURE\", signature);\r",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {},
+								"requests": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": {
+								"token": "{{ACCESS_TOKEN}}"
+							}
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "X-SIGNATURE",
+								"value": "{{X-SIGNATURE}}",
+								"type": "text"
+							},
+							{
+								"key": "X-PARTNER-ID",
+								"value": "c24caf40f64797e0bfd076b171234567",
+								"type": "text"
+							},
+							{
+								"key": "X-TIMESTAMP",
+								"value": "{{X-TIMESTAMP}}",
+								"type": "text"
+							},
+							{
+								"key": "X-EXTERNAL-ID",
+								"value": "{{X-EXTERNAL-ID}}",
+								"type": "text"
+							},
+							{
+								"key": "CHANNEL-ID",
+								"value": "77001",
+								"type": "text"
+							},
+							{
+								"key": "SIMULATOR",
+								"value": "1",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"partnerServiceId\": \"{{partnerServiceId}}\",\n    \"customerNo\": \"{{createdCustomerNo}}\",\n    \"virtualAccountNo\": \"{{createdVA}}\",\n    \"trxId\": \"{{createdTrxId}}\",\n    \"paymentRequestId\": \"{{paymentRequestId}}\",\n    \"channelCode\": 1113,\n    \"hashedSourceAccountNo\": \"null\",\n    \"sourceBankCode\": \"200\",\n    \"paidAmount\": {\n        \"value\": \"{{amount}}.00\",\n        \"currency\": \"IDR\"\n    },\n    \"totalAmount\": {\n        \"value\": \"10000.00\",\n        \"currency\": \"IDR\"\n    },\n    \"trxDateTime\": \"{{timestamp}}\",\n    \"additionalInfo\": {\n        \"flagAdvice\": \"N\",\n        \"accountName\": \"ULIL\",\n        \"reference\": \"{{reff_no}}\"\n    },\n    \"journalNum\": \"6200423\",\n    \"billDetails\": [\n        {\n            \"billName\": \"QA Test\"\n        }\n    ],\n    \"freeTexts\": []\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{BASE_URL_PARTNER}}/btnva/api/v1.0/transfer-va/payment"
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"exec": [
+							""
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"packages": {},
+						"exec": [
+							""
+						]
+					}
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					"var lodash = require('lodash')\r",
+					"\r",
+					"// Function to generate random alphanumeric string\r",
+					"function generateRandomAlphanumeric(length) {\r",
+					"    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';\r",
+					"    let result = '';\r",
+					"    for (let i = 0; i < length; i++) {\r",
+					"        result += chars.charAt(Math.floor(Math.random() * chars.length));\r",
+					"    }\r",
+					"    return result;\r",
+					"}\r",
+					"\r",
+					"// Set the generated string as an environment variable (or collection/global variable)\r",
+					"let randomString = generateRandomAlphanumeric(10); // Change 10 to your desired length\r",
+					"\r",
+					"var moment = require('moment');\r",
+					"let timeStamp = moment().format();\r",
+					"\r",
+					"pm.collectionVariables.set('timestamp', timeStamp)\r",
+					"\r",
+					"pm.collectionVariables.set('inquiryRequestId', generateRandomAlphanumeric(15))\r",
+					"\r",
+					"pm.collectionVariables.set('customerNo', pm.collectionVariables.replaceIn(\"{{bank_subid}}\") + lodash.random(1001,9999))\r",
+					"\r",
+					"pm.collectionVariables.set('virtualAccountNo', pm.collectionVariables.replaceIn(\"{{partnerServiceId}}{{customerNo}}\"))\r",
+					"\r",
+					"pm.collectionVariables.set('trxId', \"VA\"+generateRandomAlphanumeric(10))"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"requests": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "PARTNER-ID",
+			"value": "SNAPTBTNVA04CAHWG"
+		},
+		{
+			"key": "CHANNEL-ID",
+			"value": "1092"
+		},
+		{
+			"key": "partnerServiceId",
+			"value": "   95655"
+		},
+		{
+			"key": "bank_subid",
+			"value": "27000"
+		},
+		{
+			"key": "payment_id",
+			"value": "825"
+		},
+		{
+			"key": "payment_name",
+			"value": "CIMB VA"
+		},
+		{
+			"key": "customerNo",
+			"value": "000272371118"
+		},
+		{
+			"key": "virtualAccountNo",
+			"value": "   95655000272371118"
+		},
+		{
+			"key": "trxId",
+			"value": "test3456289"
+		},
+		{
+			"key": "amount",
+			"value": "10000"
+		},
+		{
+			"key": "expiredDate",
+			"value": "2025-12-30T17:00:00+07:00"
+		},
+		{
+			"key": "inquiryRequestId",
+			"value": "a913b3b4-8b3b-4654-85d5-d8905617e035"
+		},
+		{
+			"key": "reff_no",
+			"value": "1"
+		},
+		{
+			"key": "hash_signature",
+			"value": "c860845fb3f775e473c21a36648300d880d3d9f8"
+		},
+		{
+			"key": "created_at",
+			"value": "2025-05-08T10:47:26+07:00"
+		},
+		{
+			"key": "paymentRequestId",
+			"value": "24f215fe-a068-4116-ae95-7c9a2837a433"
+		},
+		{
+			"key": "createdCustomerNo",
+			"value": "47013532"
+		},
+		{
+			"key": "createdVA",
+			"value": "9881236347013532"
+		},
+		{
+			"key": "createdTrxId",
+			"value": "FAStestvQRg6Oh87H"
+		},
+		{
+			"key": "timestamp",
+			"value": ""
+		}
+	]
+}
